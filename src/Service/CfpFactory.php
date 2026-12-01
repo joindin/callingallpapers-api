@@ -36,12 +36,93 @@ use Callingallpapers\Api\Problem\MissingFields;
 use DateTimeImmutable;
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\TransferStats;
+use OpenApi\Attributes as OA;
 use Throwable;
 
 /**
  * Builds a Cfp from request data. Text is stored unchanged; escaping is
  * done on output.
  */
+#[OA\Schema(
+    schema: 'CfpInput',
+    required: ['name', 'dateCfpEnd', 'uri', 'eventUri', 'timezone'],
+    properties: [
+        new OA\Property(property: 'name', type: 'string'),
+        new OA\Property(
+            property: 'dateCfpStart',
+            description: 'Default: now',
+            type: 'string',
+            format: 'date-time',
+        ),
+        new OA\Property(
+            property: 'dateCfpEnd',
+            type: 'string',
+            format: 'date-time',
+        ),
+        new OA\Property(
+            property: 'timezone',
+            description: 'Dates are stored as local time in this zone',
+            oneOf: [
+                new OA\Schema(type: 'string', example: 'Europe/Berlin'),
+                new OA\Schema(
+                    required: ['timezone'],
+                    properties: [
+                        new OA\Property(property: 'timezone', type: 'string'),
+                    ],
+                    type: 'object',
+                ),
+            ],
+        ),
+        new OA\Property(
+            property: 'uri',
+            description: 'Where to submit a talk',
+            type: 'string',
+            format: 'uri',
+        ),
+        new OA\Property(
+            property: 'eventUri',
+            description: 'Must be reachable; identifies the CfP',
+            type: 'string',
+            format: 'uri',
+        ),
+        new OA\Property(
+            property: 'dateEventStart',
+            type: 'string',
+            format: 'date-time',
+        ),
+        new OA\Property(
+            property: 'dateEventEnd',
+            type: 'string',
+            format: 'date-time',
+        ),
+        new OA\Property(property: 'iconUri', type: 'string', format: 'uri'),
+        new OA\Property(property: 'description', type: 'string'),
+        new OA\Property(property: 'location', type: 'string'),
+        new OA\Property(
+            property: 'latitude',
+            type: 'number',
+            maximum: 90,
+            minimum: -90,
+        ),
+        new OA\Property(
+            property: 'longitude',
+            type: 'number',
+            maximum: 180,
+            minimum: -180,
+        ),
+        new OA\Property(
+            property: 'tags',
+            type: 'array',
+            items: new OA\Items(type: 'string'),
+        ),
+        new OA\Property(
+            property: 'source',
+            description: 'Where the CfP was found, e.g. joind.in',
+            type: 'string',
+        ),
+    ],
+    type: 'object',
+)]
 class CfpFactory
 {
     private const array REQUIRED_FIELDS = [

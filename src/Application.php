@@ -24,6 +24,7 @@ use DI\ContainerBuilder;
 use GuzzleHttp\Client;
 use GuzzleHttp\ClientInterface;
 use Monolog\Handler\StreamHandler;
+use OpenApi\Attributes as OA;
 use Monolog\Logger;
 use PDO;
 use Psr\Http\Message\ResponseFactoryInterface;
@@ -35,6 +36,12 @@ use Slim\Views\Twig;
 
 use function DI\factory;
 
+#[OA\Info(
+    version: 'set by bin/openapi',
+    description: 'Open Calls for Papers, collected from joind.in, '
+        . 'confs.tech, Sessionize and others.',
+    title: 'Calling All Papers API',
+)]
 final class Application
 {
     /**

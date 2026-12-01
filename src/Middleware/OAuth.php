@@ -34,6 +34,7 @@ namespace Callingallpapers\Api\Middleware;
 
 use Callingallpapers\Api\PersistenceLayer\UserPersistenceLayer;
 use Callingallpapers\Api\Problem\Unauthorized;
+use OpenApi\Attributes as OA;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -44,6 +45,12 @@ use UnexpectedValueException;
  * GET is public. Every other method needs "Authorization: Bearer <token>".
  * The user name is added as request attribute "user".
  */
+#[OA\SecurityScheme(
+    securityScheme: 'bearer',
+    type: 'http',
+    description: 'Needed for POST, PUT and DELETE.',
+    scheme: 'bearer',
+)]
 final readonly class OAuth implements MiddlewareInterface
 {
     public function __construct(private UserPersistenceLayer $users)

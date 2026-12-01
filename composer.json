@@ -32,11 +32,13 @@
     "scripts": {
         "tools-install": [
             "@composer install --working-dir=.tools/phpcs",
-            "@composer install --working-dir=.tools/phpstan"
+            "@composer install --working-dir=.tools/phpstan",
+            "@composer install --working-dir=.tools/openapi"
         ],
         "cs": ".tools/phpcs/vendor/bin/phpcs",
         "cs-fix": ".tools/phpcs/vendor/bin/phpcbf",
         "analyse": ".tools/phpstan/vendor/bin/phpstan analyse",
+        "openapi": "@php bin/openapi",
         "test": "phpunit"
     },
     "config": {

@@ -49,7 +49,9 @@ final readonly class TwigRenderer implements RendererInterface
         string $template = 'cfp/list.twig'
     ): ResponseInterface {
         return $this->twig->render(
-            $response->withStatus($status),
+            $response
+                ->withStatus($status)
+                ->withHeader('Content-Type', 'text/html; charset=utf-8'),
             $template,
             $this->mapper->map($list)
         );

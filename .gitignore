@@ -4,3 +4,4 @@ logs/
 .tools/*/vendor/
 var/
 .phpunit.result.cache
+public/openapi.json

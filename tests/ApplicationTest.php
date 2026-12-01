@@ -6,6 +6,7 @@ namespace CallingallpapersTest\Api;
 
 use Callingallpapers\Api\Application;
 use Callingallpapers\Api\Settings;
+use CallingallpapersTest\Api\Support\OpenApiContract;
 use CallingallpapersTest\Api\Support\TestDatabase;
 use DI\Container;
 use GuzzleHttp\Client;
@@ -49,6 +50,12 @@ final class ApplicationTest extends TestCase
     }
 
     /**
+     * Sends the request through the app. With $inSpec the request and the
+     * response are validated against the OpenAPI spec (if it is current);
+     * pass false for calls the spec deliberately does not describe.
+     * $validRequest = false checks only the response, for requests that
+     * are invalid on purpose.
+     *
      * @param array<string, string> $headers
      * @param array<string, mixed>|null $form
      */
@@ -56,10 +63,13 @@ final class ApplicationTest extends TestCase
         string $method,
         string $uri,
         array $headers = [],
-        ?array $form = null
+        ?array $form = null,
+        bool $inSpec = true,
+        bool $validRequest = true
     ): ResponseInterface {
+        $contract = OpenApiContract::get();
         $request = new ServerRequestFactory()
-            ->createServerRequest($method, 'https://api.example.com' . $uri);
+            ->createServerRequest($method, $contract->baseUrl . $uri);
         $query = parse_url($uri, PHP_URL_QUERY);
         if (is_string($query)) {
             parse_str($query, $params);
@@ -79,7 +89,12 @@ final class ApplicationTest extends TestCase
                 ));
         }
 
-        return $this->app->handle($request);
+        $response = $this->app->handle($request);
+        if ($inSpec) {
+            $contract->validate($request, $response, $validRequest);
+        }
+
+        return $response;
     }
 
     /**
@@ -88,13 +103,17 @@ final class ApplicationTest extends TestCase
     private function authorized(
         string $method,
         string $uri,
-        ?array $form = null
+        ?array $form = null,
+        bool $inSpec = true,
+        bool $validRequest = true
     ): ResponseInterface {
         return $this->request(
             $method,
             $uri,
             ['Authorization' => 'Bearer ' . TestDatabase::TOKEN],
-            $form
+            $form,
+            $inSpec,
+            $validRequest
         );
     }
 
@@ -177,7 +196,8 @@ final class ApplicationTest extends TestCase
         $response = $this->request(
             'GET',
             '/v1/unknown',
-            ['Origin' => 'https://example.org']
+            ['Origin' => 'https://example.org'],
+            inSpec: false
         );
 
         self::assertNotSame('', $response->getHeaderLine('X-Request-Id'));
@@ -197,7 +217,7 @@ final class ApplicationTest extends TestCase
     public function unknownRoutesAreNotFound(): void
     {
         $data = self::problem(
-            $this->request('GET', '/v1/unknown'),
+            $this->request('GET', '/v1/unknown', inSpec: false),
             'route-not-found',
             404
         );
@@ -208,7 +228,7 @@ final class ApplicationTest extends TestCase
     #[Test]
     public function unknownMethodsAreNotAllowed(): void
     {
-        $response = $this->authorized('PATCH', '/v1/cfp');
+        $response = $this->authorized('PATCH', '/v1/cfp', inSpec: false);
 
         self::problem($response, 'method-not-allowed', 405);
         self::assertSame('GET, POST', $response->getHeaderLine('Allow'));
@@ -256,7 +276,7 @@ final class ApplicationTest extends TestCase
     #[Test]
     public function errorsForFeedsArePlainText(): void
     {
-        $response = $this->request('GET', '/v1/cfp?type=rss');
+        $response = $this->request('GET', '/v1/cfp?type=rss', inSpec: false);
 
         self::assertSame(404, $response->getStatusCode());
         self::assertSame(
@@ -275,11 +295,12 @@ final class ApplicationTest extends TestCase
         $response = $this->request(
             'GET',
             '/v1/cfp',
-            ['Accept' => 'text/html']
+            ['Accept' => 'text/html'],
+            inSpec: false
         );
 
         self::assertSame(
-            'text/html',
+            'text/html; charset=utf-8',
             $response->getHeaderLine('Content-Type')
         );
         self::assertStringContainsString(
@@ -291,7 +312,11 @@ final class ApplicationTest extends TestCase
     #[Test]
     public function problemTypesAreDocumented(): void
     {
-        $response = $this->request('GET', '/problems/cfp-not-found');
+        $response = $this->request(
+            'GET',
+            '/problems/cfp-not-found',
+            inSpec: false
+        );
 
         self::assertSame(200, $response->getStatusCode());
         self::assertStringContainsString(
@@ -399,7 +424,13 @@ final class ApplicationTest extends TestCase
     #[Test]
     public function writingWithoutTokenIsUnauthorized(): void
     {
-        $response = $this->request('POST', '/v1/cfp', [], self::form());
+        $response = $this->request(
+            'POST',
+            '/v1/cfp',
+            [],
+            self::form(),
+            validRequest: false
+        );
 
         self::problem($response, 'unauthorized', 401);
         self::assertSame(
@@ -453,7 +484,12 @@ final class ApplicationTest extends TestCase
     public function postWithMissingFieldsIsABadRequest(): void
     {
         self::problem(
-            $this->authorized('POST', '/v1/cfp', ['name' => 'x']),
+            $this->authorized(
+                'POST',
+                '/v1/cfp',
+                ['name' => 'x'],
+                validRequest: false
+            ),
             'missing-fields',
             400
         );

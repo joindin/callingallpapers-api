@@ -47,5 +47,22 @@ docker compose run --rm --user "$(id -u):$(id -g)" php composer analyse
 docker compose run --rm --user "$(id -u):$(id -g)" php composer cs
 ```
 
-PHPStan and PHP_CodeSniffer each have their own `composer.json` in
-`.tools/<tool>/`, so they don't mix with the dependencies of the API.
+PHPStan, PHP_CodeSniffer and the OpenAPI tools each have their own
+`composer.json` in `.tools/<tool>/`, so they don't mix with the dependencies
+of the API.
+
+## OpenAPI
+
+The OpenAPI 3.1 spec is generated from the `#[OA\...]` attributes in `src/`:
+
+```sh
+docker compose run --rm --user "$(id -u):$(id -g)" php composer openapi
+```
+
+This writes `public/openapi.json` (git-ignored). The version is
+`git describe --tags --always`, the server URL is `PUBLIC_URL`.
+`bin/openapi <file>` writes to another file.
+
+When `public/openapi.json` exists and has the current version, `composer test`
+also checks every request and response of the API tests against it. Otherwise
+the tests run without that check and PHPUnit shows a warning with the reason.

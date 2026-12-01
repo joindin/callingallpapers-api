@@ -6,3 +6,6 @@ parameters:
     # PHPStan runs from .tools/phpstan, so load the project's autoloader.
     bootstrapFiles:
         - vendor/autoload.php
+    # OpenAPI attributes and the validator live in .tools/openapi.
+    scanDirectories:
+        - .tools/openapi/vendor

@@ -35,7 +35,7 @@ final class ProblemDocsActionTest extends TestCase
         );
 
         self::assertSame(
-            'text/html',
+            'text/html; charset=utf-8',
             $response->getHeaderLine('Content-Type')
         );
         self::assertStringContainsString(

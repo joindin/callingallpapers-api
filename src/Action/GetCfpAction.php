@@ -6,6 +6,7 @@ namespace Callingallpapers\Api\Action;
 
 use Callingallpapers\Api\PersistenceLayer\CfpPersistenceLayer;
 use Callingallpapers\Api\Renderer\RendererResolver;
+use OpenApi\Attributes as OA;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -20,6 +21,61 @@ final readonly class GetCfpAction
     /**
      * @param array{hash: string} $args
      */
+    #[OA\Get(
+        path: '/v1/cfp/{hash}',
+        operationId: 'getCfp',
+        summary: 'One CfP',
+        parameters: [
+            new OA\PathParameter(
+                name: 'hash',
+                description: 'SHA-1 of the event URI',
+                required: true,
+                schema: new OA\Schema(type: 'string'),
+            ),
+            new OA\QueryParameter(
+                name: 'type',
+                description: 'Output format instead of the Accept header',
+                schema: new OA\Schema(
+                    type: 'string',
+                    enum: ['rss', 'calendar'],
+                ),
+            ),
+        ],
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'A list with this one CfP',
+                content: [
+                    new OA\MediaType(
+                        mediaType: 'application/json',
+                        schema: new OA\Schema(
+                            ref: '#/components/schemas/CfpList',
+                        ),
+                    ),
+                    new OA\MediaType(
+                        mediaType: 'application/rss+xml',
+                        schema: new OA\Schema(type: 'string'),
+                    ),
+                    new OA\MediaType(
+                        mediaType: 'text/calendar',
+                        schema: new OA\Schema(type: 'string'),
+                    ),
+                    new OA\MediaType(
+                        mediaType: 'text/html',
+                        schema: new OA\Schema(type: 'string'),
+                    ),
+                ],
+            ),
+            new OA\Response(
+                ref: '#/components/responses/CfpNotFound',
+                response: 404,
+            ),
+            new OA\Response(
+                ref: '#/components/responses/InternalError',
+                response: 'default',
+            ),
+        ],
+    )]
     public function __invoke(
         ServerRequestInterface $request,
         ResponseInterface $response,

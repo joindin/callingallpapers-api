@@ -1,0 +1,9 @@
+{
+    "require": {
+        "league/openapi-psr7-validator": "^0.24",
+        "zircote/swagger-php": "^7.11"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

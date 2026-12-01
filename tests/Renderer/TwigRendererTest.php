@@ -35,6 +35,10 @@ final class TwigRendererTest extends TestCase
         );
         $body = (string) $response->getBody();
 
+        self::assertSame(
+            'text/html; charset=utf-8',
+            $response->getHeaderLine('Content-Type')
+        );
         self::assertStringContainsString('<h1>PHP Conference</h1>', $body);
         self::assertStringContainsString(
             'A &lt;b&gt;great&lt;/b&gt; event',

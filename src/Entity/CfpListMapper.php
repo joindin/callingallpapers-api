@@ -29,6 +29,8 @@ declare(strict_types=1);
 
 namespace Callingallpapers\Api\Entity;
 
+use OpenApi\Attributes as OA;
+
 /**
  * Turns a CfpList into the array the JSON and HTML output show.
  *
@@ -54,6 +56,107 @@ namespace Callingallpapers\Api\Entity;
  *     _rel: array{cfp_uri: string},
  * }
  */
+#[OA\Schema(
+    schema: 'Cfp',
+    required: [
+        'name', 'uri', 'dateCfpStart', 'dateCfpEnd', 'location',
+        'latitude', 'longitude', 'description', 'dateEventStart',
+        'dateEventEnd', 'iconUri', 'eventUri', 'timezone', 'tags',
+        'sources', 'lastChange', '_rel',
+    ],
+    properties: [
+        new OA\Property(property: 'name', type: 'string'),
+        new OA\Property(
+            property: 'uri',
+            description: 'Where to submit a talk',
+            type: 'string',
+        ),
+        new OA\Property(
+            property: 'dateCfpStart',
+            description: 'In the timezone of the CfP',
+            type: 'string',
+            format: 'date-time',
+        ),
+        new OA\Property(
+            property: 'dateCfpEnd',
+            description: 'In the timezone of the CfP',
+            type: 'string',
+            format: 'date-time',
+        ),
+        new OA\Property(property: 'location', type: ['string', 'null']),
+        new OA\Property(property: 'latitude', type: ['number', 'null']),
+        new OA\Property(property: 'longitude', type: ['number', 'null']),
+        new OA\Property(
+            property: 'description',
+            type: ['string', 'null'],
+        ),
+        new OA\Property(
+            property: 'dateEventStart',
+            type: 'string',
+            format: 'date-time',
+        ),
+        new OA\Property(
+            property: 'dateEventEnd',
+            type: 'string',
+            format: 'date-time',
+        ),
+        new OA\Property(property: 'iconUri', type: ['string', 'null']),
+        new OA\Property(property: 'eventUri', type: 'string'),
+        new OA\Property(
+            property: 'timezone',
+            type: 'string',
+            example: 'Europe/Berlin',
+        ),
+        new OA\Property(
+            property: 'tags',
+            type: 'array',
+            items: new OA\Items(type: 'string'),
+        ),
+        new OA\Property(
+            property: 'sources',
+            type: 'array',
+            items: new OA\Items(type: 'string'),
+        ),
+        new OA\Property(
+            property: 'lastChange',
+            type: 'string',
+            format: 'date-time',
+        ),
+        new OA\Property(
+            property: '_rel',
+            required: ['cfp_uri'],
+            properties: [
+                new OA\Property(
+                    property: 'cfp_uri',
+                    type: 'string',
+                    example: 'v1/cfp/0123456789abcdef0123456789abcdef01234567',
+                ),
+            ],
+            type: 'object',
+        ),
+    ],
+    type: 'object',
+)]
+#[OA\Schema(
+    schema: 'CfpList',
+    required: ['cfps', 'meta'],
+    properties: [
+        new OA\Property(
+            property: 'cfps',
+            type: 'array',
+            items: new OA\Items(ref: '#/components/schemas/Cfp'),
+        ),
+        new OA\Property(
+            property: 'meta',
+            required: ['count'],
+            properties: [
+                new OA\Property(property: 'count', type: 'integer'),
+            ],
+            type: 'object',
+        ),
+    ],
+    type: 'object',
+)]
 class CfpListMapper
 {
     /**

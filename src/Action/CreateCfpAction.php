@@ -9,6 +9,7 @@ use Callingallpapers\Api\Problem\InvalidField;
 use Callingallpapers\Api\Service\CfpFactory;
 use Callingallpapers\Api\Settings;
 use GuzzleHttp\ClientInterface;
+use OpenApi\Attributes as OA;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -22,6 +23,50 @@ final readonly class CreateCfpAction
     ) {
     }
 
+    #[OA\Post(
+        path: '/v1/cfp',
+        operationId: 'createCfp',
+        summary: 'Store a new CfP',
+        security: [['bearer' => []]],
+        requestBody: new OA\RequestBody(
+            required: true,
+            content: [
+                new OA\MediaType(
+                    mediaType: 'application/x-www-form-urlencoded',
+                    schema: new OA\Schema(ref: '#/components/schemas/CfpInput'),
+                ),
+                new OA\MediaType(
+                    mediaType: 'application/json',
+                    schema: new OA\Schema(ref: '#/components/schemas/CfpInput'),
+                ),
+            ],
+        ),
+        responses: [
+            new OA\Response(
+                response: 201,
+                description: 'Stored',
+                headers: [
+                    new OA\Header(
+                        header: 'Location',
+                        description: 'URI of the CfP',
+                        schema: new OA\Schema(type: 'string', format: 'uri'),
+                    ),
+                ],
+            ),
+            new OA\Response(
+                ref: '#/components/responses/CreateBadRequest',
+                response: 400,
+            ),
+            new OA\Response(
+                ref: '#/components/responses/Unauthorized',
+                response: 401,
+            ),
+            new OA\Response(
+                ref: '#/components/responses/InternalError',
+                response: 'default',
+            ),
+        ],
+    )]
     public function __invoke(
         ServerRequestInterface $request,
         ResponseInterface $response

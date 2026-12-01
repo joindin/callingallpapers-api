@@ -69,7 +69,7 @@ final class ProblemRendererTest extends TestCase
         $body = (string) $response->getBody();
 
         self::assertSame(
-            'text/html',
+            'text/html; charset=utf-8',
             $response->getHeaderLine('Content-Type')
         );
         self::assertStringContainsString('404 CfP not found', $body);

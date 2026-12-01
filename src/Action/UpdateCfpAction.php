@@ -9,6 +9,7 @@ use Callingallpapers\Api\Problem\InvalidField;
 use Callingallpapers\Api\Service\CfpFactory;
 use Callingallpapers\Api\Settings;
 use GuzzleHttp\ClientInterface;
+use OpenApi\Attributes as OA;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -25,6 +26,62 @@ final readonly class UpdateCfpAction
     /**
      * @param array{hash: string} $args
      */
+    #[OA\Put(
+        path: '/v1/cfp/{hash}',
+        operationId: 'updateCfp',
+        summary: 'Update a CfP; tags and sources are merged',
+        security: [['bearer' => []]],
+        requestBody: new OA\RequestBody(
+            required: true,
+            content: [
+                new OA\MediaType(
+                    mediaType: 'application/x-www-form-urlencoded',
+                    schema: new OA\Schema(ref: '#/components/schemas/CfpInput'),
+                ),
+                new OA\MediaType(
+                    mediaType: 'application/json',
+                    schema: new OA\Schema(ref: '#/components/schemas/CfpInput'),
+                ),
+            ],
+        ),
+        parameters: [
+            new OA\PathParameter(
+                name: 'hash',
+                description: 'SHA-1 of the event URI',
+                required: true,
+                schema: new OA\Schema(type: 'string'),
+            ),
+        ],
+        responses: [
+            new OA\Response(
+                response: 204,
+                description: 'Updated',
+                headers: [
+                    new OA\Header(
+                        header: 'Location',
+                        description: 'URI of the CfP',
+                        schema: new OA\Schema(type: 'string', format: 'uri'),
+                    ),
+                ],
+            ),
+            new OA\Response(
+                ref: '#/components/responses/UpdateBadRequest',
+                response: 400,
+            ),
+            new OA\Response(
+                ref: '#/components/responses/Unauthorized',
+                response: 401,
+            ),
+            new OA\Response(
+                ref: '#/components/responses/CfpNotFound',
+                response: 404,
+            ),
+            new OA\Response(
+                ref: '#/components/responses/InternalError',
+                response: 'default',
+            ),
+        ],
+    )]
     public function __invoke(
         ServerRequestInterface $request,
         ResponseInterface $response,

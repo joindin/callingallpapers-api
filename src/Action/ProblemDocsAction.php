@@ -43,7 +43,7 @@ final readonly class ProblemDocsAction
         }
 
         return $this->twig->render(
-            $response->withHeader('Content-Type', 'text/html'),
+            $response->withHeader('Content-Type', 'text/html; charset=utf-8'),
             'problems/' . $args['name'] . '.twig'
         );
     }
