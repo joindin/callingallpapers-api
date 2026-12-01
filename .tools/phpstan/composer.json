@@ -1,0 +1,8 @@
+{
+    "require": {
+        "phpstan/phpstan": "^2.3"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

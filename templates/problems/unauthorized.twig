@@ -1,0 +1,8 @@
+{% extends 'problems/layout.twig' %}
+{% block title %}Unauthorized{% endblock %}
+{% block status %}401 Unauthorized{% endblock %}
+{% block content %}
+<p>Writing (POST, PUT, DELETE) needs an access token:
+<code>Authorization: Bearer &lt;token&gt;</code>. Either no token was sent
+or the token is unknown. Reading (GET) needs no token.</p>
+{% endblock %}

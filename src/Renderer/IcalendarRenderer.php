@@ -27,49 +27,53 @@
  * @since     16.01.2016
  * @link      http://github.com/heiglandreas/callingallpapers
  */
+
+declare(strict_types=1);
+
 namespace Callingallpapers\Api\Renderer;
 
+use Callingallpapers\Api\Entity\CfpList;
+use DateTimeZone;
 use Psr\Http\Message\ResponseInterface;
 use Sabre\VObject\Component\VCalendar;
 
-class IcalendarRenderer
+final class IcalendarRenderer implements RendererInterface
 {
-    public function render(ResponseInterface $response, array $data = [], int $status = 200): ResponseInterface
-    {
+    public function render(
+        ResponseInterface $response,
+        CfpList $list,
+        int $status = 200,
+        string $template = 'cfp/list.twig'
+    ): ResponseInterface {
         $icalendar = new VCalendar();
-        if (! isset($data['cfps'])) {
-            $data['cfps'] = [];
-        }
-        foreach ($data['cfps'] as $cfp) {
-            $cfpStart = new \DateTime($cfp['dateCfpStart']);
-            $cfpEnd   = new \DateTime($cfp['dateCfpEnd']);
-            $lastChange = new \DateTime($cfp['lastChange']);
-            $lastChange->setTimezone(new \DateTimeZone('UTC'));
-            if ($cfp['timezone']) {
-                $cfpStart->setTimezone(new \DateTimeZone($cfp['timezone']));
-                $cfpEnd->setTimezone(new \DateTimeZone($cfp['timezone']));
+
+        foreach ($list as $cfp) {
+            $zone = $cfp->getTimezone();
+            $event = [
+                'SUMMARY'     => $cfp->getName(),
+                'DTSTART'     => $cfp->getDateCfpStart()->setTimezone($zone),
+                'DTEND'       => $cfp->getDateCfpEnd()->setTimezone($zone),
+                'URL'         => $cfp->getUri(),
+                'DTSTAMP'     => $cfp->getLastUpdated()
+                    ->setTimezone(new DateTimeZone('UTC')),
+                'UID'         => 'v1/cfp/' . $cfp->getHash(),
+                'DESCRIPTION' => $cfp->getDescription() ?? '',
+                'LOCATION'    => $cfp->getLocation() ?? '',
+            ];
+            $latitude = $cfp->getLatitude();
+            $longitude = $cfp->getLongitude();
+            if ($latitude !== null && $longitude !== null) {
+                $event['GEO'] = round($latitude, 6) . ';'
+                    . round($longitude, 6);
             }
 
-            $icalendar->add('VEVENT', [
-                'SUMMARY' => $cfp['name'],
-                'DTSTART' => $cfpStart,
-                'DTEND'   => $cfpEnd,
-                'URL'     => $cfp['uri'],
-                'DTSTAMP' => $lastChange,
-                'UID'     => $cfp['_rel']['cfp_uri'],
-                'DESCRIPTION' => $cfp['description'],
-                'GEO'     => round($cfp['latitude'], 6) . ';' . round($cfp['longitude'], 6),
-                'LOCATION' => $cfp['location'],
-
-            ]);
+            $icalendar->add('VEVENT', $event);
         }
 
-        $response = $response->withHeader('Content-Type', 'text/calendar');
-        $response = $response->withStatus($status);
+        $response->getBody()->write($icalendar->serialize());
 
-        $stream = $response->getBody();
-        $stream->write($icalendar->serialize());
-
-        return $response->withBody($stream);
+        return $response
+            ->withHeader('Content-Type', 'text/calendar')
+            ->withStatus($status);
     }
 }

@@ -1,0 +1,8 @@
+{% extends 'problems/layout.twig' %}
+{% block title %}CfP exists{% endblock %}
+{% block status %}400 Bad Request{% endblock %}
+{% block content %}
+<p>A CfP for this event URI is already stored. Update it with
+<code>PUT /v1/cfp/{hash}</code>; the hash is the SHA-1 of the event
+URI.</p>
+{% endblock %}

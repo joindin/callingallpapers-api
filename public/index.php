@@ -27,22 +27,12 @@
  * @since     15.01.2016
  * @link      http://github.com/heiglandreas/callingallpapers
  */
-require_once realpath(__DIR__ . '/../vendor/autoload.php');
 
-session_start();
+declare(strict_types=1);
 
-// Instantiate the app
-$settings = require __DIR__ . '/../config/settings.php';
-$app = new \Slim\App($settings);
+use Callingallpapers\Api\Application;
+use Callingallpapers\Api\Settings;
 
-// Set up dependencies
-require __DIR__ . '/../config/dependencies.php';
+require dirname(__DIR__) . '/vendor/autoload.php';
 
-// Register middleware
-require __DIR__ . '/../config/middleware.php';
-
-// Register routes
-require __DIR__ . '/../config/routes.php';
-
-// Run app
-$app->run();
+Application::create(Settings::fromEnvironment(getenv()))->run();

@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>{% block title %}{% endblock %} – Calling All Papers API</title>
+</head>
+<body>
+<h1>{{ block('title') }}</h1>
+<p>HTTP status: {% block status %}{% endblock %}</p>
+{% block content %}{% endblock %}
+<p>Every error response contains a request ID (field <code>instance</code>
+and header <code>X-Request-Id</code>). Please include it when you report
+a problem.</p>
+</body>
+</html>

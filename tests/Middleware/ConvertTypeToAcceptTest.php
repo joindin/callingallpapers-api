@@ -25,77 +25,76 @@
  * @link      http://github.com/heiglandreas/callingallpapers
  */
 
+declare(strict_types=1);
+
 namespace CallingallpapersTest\Api\Middleware;
 
 use Callingallpapers\Api\Middleware\ConvertTypeToAccept;
+use CallingallpapersTest\Api\Support\RequestHandlerStub;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Slim\Psr7\Factory\ServerRequestFactory;
 
-class ConvertTypeToAcceptTest extends TestCase
+final class ConvertTypeToAcceptTest extends TestCase
 {
-    /**
-     * @dataProvider responseIsUnchangedWithoutTypeParameterProvider
-     */
-    public function testThatResponseIsUnchangedWithoutTypeParameter($queryString)
-    {
-        // instantiate action
-        $action = new ConvertTypeToAccept();
+    #[Test]
+    #[DataProvider('provideUnchangedQueries')]
+    public function requestIsUnchangedWithoutKnownTypeParameter(
+        string $queryString
+    ): void {
+        $request = new ServerRequestFactory()
+            ->createServerRequest('GET', '/echo?' . $queryString);
+        parse_str($queryString, $query);
+        $request = $request->withQueryParams($query);
+        $handler = new RequestHandlerStub();
 
-        // We need a request and response object to invoke the action
-        $environment = \Slim\Http\Environment::mock([
-            'REQUEST_METHOD' => 'GET',
-            'REQUEST_URI' => '/echo',
-            'QUERY_STRING'=>$queryString
-        ]);
-        $request = \Slim\Http\Request::createFromEnvironment($environment);
-        $response = new \Slim\Http\Response();
+        new ConvertTypeToAccept()->process($request, $handler);
 
-        // run the controller action and test it
-        $newRequest = $action($request, $response, function ($request, $response) {
-            return $request;
-        });
-
-        $this->assertSame($request, $newRequest);
+        self::assertSame($request, $handler->request);
     }
 
-    public function responseIsUnchangedWithoutTypeParameterProvider()
+    /**
+     * @return list<array{string}>
+     */
+    public static function provideUnchangedQueries(): array
     {
         return [
             [''],
             ['foo=bar'],
             ['type=foo'],
+            ['type[]=rss'],
         ];
     }
 
-    /**
-     * @dataProvider acceptIsSetWithPropertGetParameterProvider
-     */
-    public function testThatAcceptIsSetWithProperGetParameter($parameter, $acceptHeader)
-    {
-        // instantiate action
-        $action = new ConvertTypeToAccept();
+    #[Test]
+    #[DataProvider('provideTypes')]
+    public function acceptIsSetWithProperGetParameter(
+        string $parameter,
+        string $acceptHeader
+    ): void {
+        $request = new ServerRequestFactory()
+            ->createServerRequest('GET', '/echo')
+            ->withQueryParams(['type' => $parameter]);
+        $handler = new RequestHandlerStub();
 
-        // We need a request and response object to invoke the action
-        $environment = \Slim\Http\Environment::mock([
-            'REQUEST_METHOD' => 'GET',
-            'REQUEST_URI' => '/echo',
-            'QUERY_STRING'=>'type=' . $parameter
-        ]);
-        $request = \Slim\Http\Request::createFromEnvironment($environment);
-        $response = new \Slim\Http\Response();
+        new ConvertTypeToAccept()->process($request, $handler);
 
-        // run the controller action and test it
-        $newRequest = $action($request, $response, function ($request, $response) {
-            return $request;
-        });
-
-        $this->assertEquals([$acceptHeader], $newRequest->getHeader('Accept'));
+        self::assertSame(
+            [$acceptHeader],
+            $handler->request?->getHeader('Accept')
+        );
     }
 
-    public function acceptIsSetWithPropertGetParameterProvider()
+    /**
+     * @return list<array{string, string}>
+     */
+    public static function provideTypes(): array
     {
         return [
             ['calendar', 'text/calendar'],
             ['rss', 'application/rss+xml'],
+            ['RSS', 'application/rss+xml'],
         ];
     }
 }

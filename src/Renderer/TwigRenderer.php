@@ -25,22 +25,33 @@
  * @link      http://github.com/heiglandreas/callingallpapers
  */
 
+declare(strict_types=1);
+
 namespace Callingallpapers\Api\Renderer;
 
+use Callingallpapers\Api\Entity\CfpList;
+use Callingallpapers\Api\Entity\CfpListMapper;
 use Psr\Http\Message\ResponseInterface;
 use Slim\Views\Twig;
 
-class TwigRenderer
+final readonly class TwigRenderer implements RendererInterface
 {
-    protected $renderer;
-
-    public function __construct(Twig $twigRenderer)
-    {
-        $this->renderer = $twigRenderer;
+    public function __construct(
+        private Twig $twig,
+        private CfpListMapper $mapper,
+    ) {
     }
-    public function render(ResponseInterface $response, array $data, $status, $template)
-    {
-        $response = $response->withStatus($status);
-        return $this->renderer->render($response, $template, $data);
+
+    public function render(
+        ResponseInterface $response,
+        CfpList $list,
+        int $status = 200,
+        string $template = 'cfp/list.twig'
+    ): ResponseInterface {
+        return $this->twig->render(
+            $response->withStatus($status),
+            $template,
+            $this->mapper->map($list)
+        );
     }
 }

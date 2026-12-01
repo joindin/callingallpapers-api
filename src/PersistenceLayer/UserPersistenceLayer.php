@@ -25,37 +25,36 @@
  * @link      http://github.com/heiglandreas/callingallpapers
  */
 
+declare(strict_types=1);
+
 namespace Callingallpapers\Api\PersistenceLayer;
 
-use Callingallpapers\Api\Entity\Cfp;
+use PDO;
+use UnexpectedValueException;
 
 class UserPersistenceLayer
 {
-    protected $pdo;
-
-    public function __construct(\PDO $pdo)
+    public function __construct(private readonly PDO $pdo)
     {
-        $this->pdo = $pdo;
     }
 
-    public function getUserForToken($token)
+    /**
+     * @return string name of the user that owns the token
+     */
+    public function getUserForToken(string $token): string
     {
-        $statement = 'SELECT * FROM `user` WHERE `token` = :token';
-
-        $statement = $this->pdo->prepare($statement);
-
+        $statement = $this->pdo->prepare(
+            'SELECT name FROM api_user WHERE token = :token'
+        );
         $statement->execute(['token' => $token]);
 
-        $users = $statement->fetchAll();
-
-        if (count($users) > 1) {
-            throw new \UnexpectedValueException('more than one user found');
+        $name = $statement->fetchColumn();
+        if (! is_string($name)) {
+            throw new UnexpectedValueException(
+                'no user with that token found'
+            );
         }
 
-        if (count($users) < 1) {
-            throw new \UnexpectedValueException('no user with that token found');
-        }
-
-        return $users[0];
+        return $name;
     }
 }

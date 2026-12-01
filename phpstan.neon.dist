@@ -1,0 +1,8 @@
+parameters:
+    level: 10
+    paths:
+        - src
+        - tests
+    # PHPStan runs from .tools/phpstan, so load the project's autoloader.
+    bootstrapFiles:
+        - vendor/autoload.php

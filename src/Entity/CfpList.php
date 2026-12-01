@@ -25,86 +25,68 @@
  * @link      http://github.com/heiglandreas/callingallpapers
  */
 
+declare(strict_types=1);
+
 namespace Callingallpapers\Api\Entity;
 
-class CfpList implements \Iterator, \Countable
-{
-    protected $cfps = [];
+use Callingallpapers\Api\CfpSortInterface;
+use Countable;
+use Iterator;
 
-    public function add(Cfp $cfp)
+/**
+ * @implements Iterator<int, Cfp>
+ */
+class CfpList implements Iterator, Countable
+{
+    /** @var list<Cfp> */
+    private array $cfps = [];
+
+    private int $position = 0;
+
+    public function add(Cfp $cfp): void
     {
         if (! $this->has($cfp)) {
             $this->cfps[] = $cfp;
         }
     }
 
-    /**
-     * Check whether the given CfP already exists in the List
-     *
-     * @param $cfp
-     */
-    public function has($cfp)
+    public function has(Cfp $cfp): bool
     {
         return in_array($cfp, $this->cfps, true);
     }
 
-    /**
-     * @inheritdoc
-     */
-    public function count()
+    public function count(): int
     {
         return count($this->cfps);
     }
 
-    /**
-     * @inheritdoc
-     */
-    public function current()
+    public function current(): Cfp
     {
-        return current($this->cfps);
+        return $this->cfps[$this->position];
     }
 
-    /**
-     * @inheritdoc
-     */
-    public function next()
+    public function next(): void
     {
-        next($this->cfps);
+        $this->position++;
     }
 
-    /**
-     * @inheritdoc
-     */
-    public function key()
+    public function key(): int
     {
-        return key($this->cfps);
+        return $this->position;
     }
 
-    /**
-     * @inheritdoc
-     */
-    public function valid()
+    public function valid(): bool
     {
-        return null !== $this->key();
+        return isset($this->cfps[$this->position]);
     }
 
-    /**
-     * @inheritdoc
-     */
-    public function rewind()
+    public function rewind(): void
     {
-        reset($this->cfps);
+        $this->position = 0;
     }
 
-    /**
-     * Sort the List according to the sorter
-     *
-     * @param \Callingallpapers\Api\CfpSortInterface $sorter
-     *
-     * @return void
-     */
-    public function sort(\Callingallpapers\Api\CfpSortInterface $sorter)
+    public function sort(CfpSortInterface $sorter): void
     {
-        usort($this->cfps, [$sorter, 'sort']);
+        usort($this->cfps, $sorter->sort(...));
     }
 }

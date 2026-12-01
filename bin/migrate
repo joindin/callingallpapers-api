@@ -1,0 +1,25 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use Callingallpapers\Api\Database\ConnectionFactory;
+use Callingallpapers\Api\Database\Migrator;
+use Callingallpapers\Api\MissingSetting;
+use Callingallpapers\Api\Settings;
+
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+$settings = Settings::fromEnvironment(getenv());
+try {
+    $pdo = ConnectionFactory::create($settings);
+} catch (MissingSetting $e) {
+    fwrite(STDERR, $e->getMessage() . "\n");
+    exit(1);
+}
+$migrator = new Migrator($pdo, dirname(__DIR__) . '/migrations');
+
+$applied = $migrator->migrate();
+echo $applied === []
+    ? "Nothing to migrate.\n"
+    : 'Applied: ' . implode(', ', $applied) . "\n";

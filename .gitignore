@@ -1,4 +1,6 @@
-config/settings.php
 vendor/
 build/
 logs/
+.tools/*/vendor/
+var/
+.phpunit.result.cache

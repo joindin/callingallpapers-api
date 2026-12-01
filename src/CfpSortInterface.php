@@ -25,6 +25,8 @@
  * @link      http://github.com/heiglandreas/callingallpapers
  */
 
+declare(strict_types=1);
+
 namespace Callingallpapers\Api;
 
 use Callingallpapers\Api\Entity\Cfp;
@@ -38,8 +40,6 @@ interface CfpSortInterface
      * * 1 if the first comes before the second
      * * 0 if both are equal and
      * * -1 if the first comes after the second
-     *
-     * @return int
      */
-    public function sort(Cfp $first, Cfp $second);
+    public function sort(Cfp $first, Cfp $second): int;
 }

@@ -1,0 +1,8 @@
+{% extends 'problems/layout.twig' %}
+{% block title %}Invalid field{% endblock %}
+{% block status %}400 Bad Request{% endblock %}
+{% block content %}
+<p>A field has a value the API cannot use, e.g. a date that cannot be
+read, an unknown timezone, a latitude outside -90 to 90 or a longitude
+outside -180 to 180. The detail names the field.</p>
+{% endblock %}

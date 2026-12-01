@@ -1,0 +1,9 @@
+{% extends 'problems/layout.twig' %}
+{% block title %}Missing fields{% endblock %}
+{% block status %}400 Bad Request{% endblock %}
+{% block content %}
+<p>A required field is missing. Creating or updating a CfP needs
+<code>name</code>, <code>dateCfpEnd</code>, <code>uri</code>,
+<code>eventUri</code> and <code>timezone</code>. The detail lists the
+missing fields.</p>
+{% endblock %}

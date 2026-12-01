@@ -25,46 +25,84 @@
  * @link      http://github.com/heiglandreas/callingallpapers
  */
 
+declare(strict_types=1);
+
 namespace Callingallpapers\Api\Entity;
 
+/**
+ * Turns a CfpList into the array the JSON and HTML output show.
+ *
+ * Dates are shown in the timezone of the CfP.
+ *
+ * @phpstan-type CfpItem array{
+ *     name: string,
+ *     uri: string,
+ *     dateCfpStart: string,
+ *     dateCfpEnd: string,
+ *     location: ?string,
+ *     latitude: ?float,
+ *     longitude: ?float,
+ *     description: ?string,
+ *     dateEventStart: string,
+ *     dateEventEnd: string,
+ *     iconUri: ?string,
+ *     eventUri: string,
+ *     timezone: string,
+ *     tags: list<string>,
+ *     sources: list<string>,
+ *     lastChange: string,
+ *     _rel: array{cfp_uri: string},
+ * }
+ */
 class CfpListMapper
 {
-    public function map(CfpList $list)
+    /**
+     * @return array{cfps: list<CfpItem>, meta: array{count: int}}
+     */
+    public function map(CfpList $list): array
     {
         $cfps = [];
 
-        /** @var Cfp $cfp */
         foreach ($list as $cfp) {
-            $item = [
+            $zone = $cfp->getTimezone();
+
+            $cfps[] = [
                 'name'           => $cfp->getName(),
                 'uri'            => $cfp->getUri(),
-                'dateCfpStart'   => $cfp->getDateCfpStart()->format('c'),
-                'dateCfpEnd'     => $cfp->getDateCfpEnd()->format('c'),
+                'dateCfpStart'   => $cfp->getDateCfpStart()
+                    ->setTimezone($zone)->format('c'),
+                'dateCfpEnd'     => $cfp->getDateCfpEnd()
+                    ->setTimezone($zone)->format('c'),
                 'location'       => $cfp->getLocation(),
                 'latitude'       => $cfp->getLatitude(),
                 'longitude'      => $cfp->getLongitude(),
                 'description'    => $cfp->getDescription(),
-                'dateEventStart' => $cfp->getDateEventStart()->format('c'),
-                'dateEventEnd'   => $cfp->getDateEventEnd()->format('c'),
+                'dateEventStart' => $cfp->getDateEventStart()
+                    ->setTimezone($zone)->format('c'),
+                'dateEventEnd'   => $cfp->getDateEventEnd()
+                    ->setTimezone($zone)->format('c'),
                 'iconUri'        => $cfp->getIconUri(),
                 'eventUri'       => $cfp->getEventUri(),
-                'timezone'       => $cfp->getTimezone()->getName(),
-                'tags'           => array_unique($cfp->getTags()),
-                'sources'        => array_values(array_filter(array_unique($cfp->getSource()))),
-                'lastChange'     => $cfp->getLastUdated()->format('c'),
-                '_rel'            => [
-                    'cfp_uri'    => 'v1/cfp/' . $cfp->getHash(),
-                ]
+                'timezone'       => $zone->getName(),
+                'tags'           => array_values(
+                    array_unique($cfp->getTags())
+                ),
+                'sources'        => array_values(array_filter(
+                    array_unique($cfp->getSource()),
+                    static fn (string $source): bool => $source !== '',
+                )),
+                'lastChange'     => $cfp->getLastUpdated()->format('c'),
+                '_rel'           => [
+                    'cfp_uri' => 'v1/cfp/' . $cfp->getHash(),
+                ],
             ];
-
-            $cfps[] = $item;
         }
 
         return [
             'cfps' => $cfps,
             'meta' => [
                 'count' => $list->count(),
-            ]
+            ],
         ];
     }
 }

@@ -1,0 +1,7 @@
+{% extends 'problems/layout.twig' %}
+{% block title %}Method not allowed{% endblock %}
+{% block status %}405 Method Not Allowed{% endblock %}
+{% block content %}
+<p>The endpoint exists, but not for this HTTP method. The
+<code>Allow</code> header lists the methods you can use.</p>
+{% endblock %}

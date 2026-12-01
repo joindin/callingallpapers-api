@@ -28,44 +28,35 @@
  * @link      https://github.com/joindin/callingallpapers-api
  */
 
+declare(strict_types=1);
+
 namespace Callingallpapers\Api\Middleware;
 
-use Callingallpapers\Api\PersistenceLayer\UserPersistenceLayer;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\MiddlewareInterface;
+use Psr\Http\Server\RequestHandlerInterface;
 
-class ConvertTypeToAccept
+/**
+ * Turns ?type=rss and ?type=calendar into an Accept header.
+ */
+final class ConvertTypeToAccept implements MiddlewareInterface
 {
-    /**
-     * Convert a GET-Param "type" to an Accept-Header
-     *
-     * @param  \Psr\Http\Message\ServerRequestInterface $request  PSR7 request
-     * @param  \Psr\Http\Message\ResponseInterface      $response PSR7 response
-     * @param  callable                                 $next     Next middleware
-     *
-     * @return \Psr\Http\Message\ResponseInterface
-     */
-    public function __invoke(
+    public function process(
         ServerRequestInterface $request,
-        ResponseInterface $response,
-        callable $next
-    ) {
-        $query = $request->getQueryParams();
-        if (! isset($query['type'])) {
-            return $next($request, $response);
+        RequestHandlerInterface $handler
+    ): ResponseInterface {
+        $type = $request->getQueryParams()['type'] ?? null;
+        $accept = match (is_string($type) ? strtolower($type) : null) {
+            'rss' => 'application/rss+xml',
+            'calendar' => 'text/calendar',
+            default => null,
+        };
+
+        if ($accept !== null) {
+            $request = $request->withHeader('Accept', $accept);
         }
 
-        switch (strtolower($query['type'])) {
-            case 'rss':
-                $request = $request->withHeader('Accept', 'application/rss+xml');
-                break;
-            case 'calendar':
-                $request = $request->withHeader('Accept', 'text/calendar');
-                break;
-            default:
-                break;
-        }
-
-        return $next($request, $response);
+        return $handler->handle($request);
     }
 }

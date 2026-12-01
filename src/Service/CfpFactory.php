@@ -25,42 +25,45 @@
  * @link      http://github.com/heiglandreas/callingallpapers
  */
 
+declare(strict_types=1);
+
 namespace Callingallpapers\Api\Service;
 
 use Callingallpapers\Api\Entity\Cfp;
+use Callingallpapers\Api\Problem\EventUriUnreachable;
+use Callingallpapers\Api\Problem\InvalidField;
+use Callingallpapers\Api\Problem\MissingFields;
 use DateTimeImmutable;
-use GuzzleHttp\Client;
+use GuzzleHttp\ClientInterface;
 use GuzzleHttp\TransferStats;
+use Throwable;
 
+/**
+ * Builds a Cfp from request data. Text is stored unchanged; escaping is
+ * done on output.
+ */
 class CfpFactory
 {
+    private const array REQUIRED_FIELDS = [
+        'name',
+        'dateCfpEnd',
+        'uri',
+        'eventUri',
+        'timezone',
+    ];
 
     /**
-     * Create a CFP from unfiltered values.
-     * This method takes an array of unfiltered values, checks for required
-     * values and validates resp. sanitizes those values before injecting them
-     * into a new CfP
-     *
-     * @param array $params
-     *
-     * @return Cfp
+     * @param array<mixed> $params
      */
-    public function createCfp(array $params, Client $client)
+    public function createCfp(array $params, ClientInterface $client): Cfp
     {
-        $requiredFields = ['name', 'dateCfpEnd', 'uri', 'eventUri', 'timezone'];
-        $missingFields = [];
+        $missingFields = array_filter(
+            self::REQUIRED_FIELDS,
+            static fn (string $field): bool => ! isset($params[$field]),
+        );
 
-        foreach ($requiredFields as $field) {
-            if (! isset($params[$field])) {
-                $missingFields[] = $field;
-            }
-        }
-
-        if ($missingFields) {
-            throw new \UnexpectedValueException(sprintf(
-                'The following fields are missing: "%1$s"',
-                implode(', ', $missingFields)
-            ), 400);
+        if ($missingFields !== []) {
+            throw MissingFields::named(array_values($missingFields));
         }
         $cfp = new Cfp();
 
@@ -82,181 +85,260 @@ class CfpFactory
         return $cfp;
     }
 
-    public static function setName(Cfp $cfp, array $array)
+    /**
+     * @param array<mixed> $array
+     */
+    public static function setName(Cfp $cfp, array $array): void
     {
-        if (! isset($array['name'])) {
-            throw new \InvalidArgumentException('Name has to be specified');
+        $name = self::string($array, 'name');
+        if ($name === null) {
+            throw MissingFields::named(['name']);
         }
-        $cfp->setName(filter_var($array['name'], FILTER_SANITIZE_STRING));
+        $cfp->setName($name);
     }
 
-    public static function setDateCfpStart(Cfp $cfp, array $array)
+    /**
+     * @param array<mixed> $array
+     */
+    public static function setDateCfpStart(Cfp $cfp, array $array): void
     {
-        if (! isset($array['dateCfpStart'])) {
-            $array['dateCfpStart'] = '@0';
-        }
-        $cfp->setDateCfpStart(new DateTimeImmutable($array['dateCfpStart']));
+        $cfp->setDateCfpStart(self::date(
+            self::string($array, 'dateCfpStart') ?? '@0'
+        ));
     }
 
-    public static function setDateCfpEnd(Cfp $cfp, array $array)
+    /**
+     * @param array<mixed> $array
+     */
+    public static function setDateCfpEnd(Cfp $cfp, array $array): void
     {
-        if (! isset($array['dateCfpEnd'])) {
-            throw new \InvalidArgumentException('CFP-EndDate has to be specified');
+        $date = self::string($array, 'dateCfpEnd');
+        if ($date === null) {
+            throw MissingFields::named(['dateCfpEnd']);
         }
-        $cfp->setDateCfpEnd(new DateTimeImmutable($array['dateCfpEnd']));
+        $cfp->setDateCfpEnd(self::date($date));
     }
 
-    public static function setTimezone(Cfp $cfp, array $array)
+    /**
+     * Accepts "Europe/Berlin" or ["timezone" => "Europe/Berlin"].
+     *
+     * @param array<mixed> $array
+     */
+    public static function setTimezone(Cfp $cfp, array $array): void
     {
-        if (! isset($array['timezone'])) {
-            throw new \InvalidArgumentException('Timezone has to be specified');
+        $value = $array['timezone'] ?? null;
+        if (is_array($value)) {
+            $value = $value['timezone'] ?? null;
         }
-
-        if (isset($array['timezone']['timezone'])) {
-            $array['timezone'] = $array['timezone']['timezone'];
-        }
-
-        $cfp->setTimezone(filter_var($array['timezone'], FILTER_SANITIZE_STRING));
-    }
-
-    public static function setUri(Cfp $cfp, array $array)
-    {
-        if (! isset($array['uri'])) {
-            throw new \InvalidArgumentException('URI has to be specified');
-        }
-
-        $cfp->setUri(filter_var($array['uri'], FILTER_VALIDATE_URL));
-    }
-
-    public static function setEventUri(Cfp $cfp, array $array, Client $client)
-    {
-        if (! isset($array['eventUri'])) {
-            throw new \InvalidArgumentException('Event-URI has to be specified');
+        if (! is_string($value)) {
+            throw MissingFields::named(['timezone']);
         }
 
         try {
-            $uri = '';
-            $client->get($array['eventUri'], [
-                'on_stats' => function (TransferStats $stats) use (&$uri) {
-                    $uri = $stats->getEffectiveUri();
-                }
-            ]);
-        } catch (\Exception $e) {
-            throw new \InvalidArgumentException('Event-URI could not be verified: ' . $e->getMessage());
+            $cfp->setTimezone($value);
+        } catch (Throwable $e) {
+            throw InvalidField::unknownTimezone($value, $e);
+        }
+    }
+
+    /**
+     * @param array<mixed> $array
+     */
+    public static function setUri(Cfp $cfp, array $array): void
+    {
+        $uri = self::string($array, 'uri');
+        if ($uri === null) {
+            throw MissingFields::named(['uri']);
         }
 
-        $uri = (string) $uri;
+        $cfp->setUri(self::url($uri) ?? '');
+    }
+
+    /**
+     * Follows redirects and stores the final URI without query string.
+     *
+     * @param array<mixed> $array
+     */
+    public static function setEventUri(
+        Cfp $cfp,
+        array $array,
+        ClientInterface $client
+    ): void {
+        $eventUri = self::string($array, 'eventUri');
+        if ($eventUri === null) {
+            throw MissingFields::named(['eventUri']);
+        }
+
+        $uri = '';
+        try {
+            $client->request('GET', $eventUri, [
+                'on_stats' => static function (TransferStats $stats) use (
+                    &$uri
+                ): void {
+                    $uri = (string) $stats->getEffectiveUri();
+                },
+            ]);
+        } catch (Throwable $e) {
+            throw EventUriUnreachable::because($e);
+        }
+
         $pos = strpos($uri, '?');
         if ($pos !== false) {
             $uri = substr($uri, 0, $pos);
         }
 
-        $cfp->setEventUri(filter_var($uri, FILTER_VALIDATE_URL));
+        $cfp->setEventUri(self::url($uri) ?? '');
     }
 
-    public static function setDateEventStart(Cfp $cfp, array $array)
+    /**
+     * @param array<mixed> $array
+     */
+    public static function setDateEventStart(Cfp $cfp, array $array): void
     {
-        if (isset($array['dateEventStart'])) {
-            $cfp->setDateEventStart(new DateTimeImmutable($array['dateEventStart']));
-        } else {
-            $cfp->setDateEventStart(new DateTimeImmutable('0000-00-00 00:00:00+00:00'));
-        }
+        $cfp->setDateEventStart(self::date(
+            self::string($array, 'dateEventStart')
+            ?? '0000-00-00 00:00:00+00:00'
+        ));
     }
 
-    public static function setDateEventEnd(Cfp $cfp, array $array)
+    /**
+     * @param array<mixed> $array
+     */
+    public static function setDateEventEnd(Cfp $cfp, array $array): void
     {
-        if (isset($array['dateEventEnd'])) {
-            $cfp->setDateEventEnd(new DateTimeImmutable($array['dateEventEnd']));
-        } else {
-            $cfp->setDateEventEnd(new DateTimeImmutable('0000-00-00 00:00:00+00:00'));
-        }
+        $cfp->setDateEventEnd(self::date(
+            self::string($array, 'dateEventEnd')
+            ?? '0000-00-00 00:00:00+00:00'
+        ));
     }
 
-    public static function setIconUri(Cfp $cfp, array $array)
+    /**
+     * @param array<mixed> $array
+     */
+    public static function setIconUri(Cfp $cfp, array $array): void
     {
-        if (! isset($array['iconUri'])) {
+        $iconUri = self::string($array, 'iconUri');
+        if ($iconUri === null) {
             return;
         }
 
-        $cfp->setIconUri(filter_var($array['iconUri'], FILTER_VALIDATE_URL));
+        $cfp->setIconUri(self::url($iconUri) ?? '');
     }
 
-    public static function setDescription(Cfp $cfp, array $array)
+    /**
+     * @param array<mixed> $array
+     */
+    public static function setDescription(Cfp $cfp, array $array): void
     {
-        if (! isset($array['description'])) {
+        $description = self::string($array, 'description');
+        if ($description === null) {
             return;
         }
 
-        $cfp->setDescription(filter_var($array['description'], FILTER_SANITIZE_STRING));
+        $cfp->setDescription($description);
     }
 
-    public static function setLocation(Cfp $cfp, array $array)
+    /**
+     * @param array<mixed> $array
+     */
+    public static function setLocation(Cfp $cfp, array $array): void
     {
-        if (! isset($array['location'])) {
+        $location = self::string($array, 'location');
+        if ($location === null) {
             return;
         }
 
-        $cfp->setLocation(filter_var($array['location'], FILTER_SANITIZE_STRING));
+        $cfp->setLocation($location);
     }
 
-    public static function setGeolocation(Cfp $cfp, array $array)
+    /**
+     * @param array<mixed> $array
+     */
+    public static function setGeolocation(Cfp $cfp, array $array): void
     {
-        if (! isset($array['latitude'])) {
+        $latitude = self::string($array, 'latitude');
+        $longitude = self::string($array, 'longitude');
+        if ($latitude === null || $longitude === null) {
             return;
         }
 
-        if (! isset($array['longitude'])) {
-            return;
-        }
-
-        $latitude  = (float) filter_var(
-            $array['latitude'],
-            FILTER_SANITIZE_NUMBER_FLOAT,
-            FILTER_FLAG_ALLOW_FRACTION
-        );
-        $longitude = (float) filter_var(
-            $array['longitude'],
-            FILTER_SANITIZE_NUMBER_FLOAT,
-            FILTER_FLAG_ALLOW_FRACTION
-        );
+        $latitude  = self::float($latitude);
+        $longitude = self::float($longitude);
 
         if ($latitude > 90 || $latitude < -90) {
-            throw new \UnexpectedValueException(sprintf(
-                'latitude has to be within a range of -90.0 to 90.0 but is %1$f',
-                $latitude
-            ), 400);
+            throw InvalidField::latitudeOutOfRange($latitude);
         }
 
-        if ($longitude > 180 || $longitude < - 180) {
-            throw new \UnexpectedValueException(sprintf(
-                'longitude has to be within a range of -180.0 to 180.0 but is %1$f',
-                $longitude
-            ), 400);
+        if ($longitude > 180 || $longitude < -180) {
+            throw InvalidField::longitudeOutOfRange($longitude);
         }
-
-        // TODO: Rewrite lat and long to be in the correct range
 
         $cfp->setLatitude($latitude);
         $cfp->setLongitude($longitude);
     }
 
-    public static function setTags(Cfp $cfp, array $array)
+    /**
+     * @param array<mixed> $array
+     */
+    public static function setTags(Cfp $cfp, array $array): void
     {
-        if (! isset($array['tags'])) {
+        $tags = $array['tags'] ?? null;
+        if (! is_array($tags)) {
             return;
         }
 
-        $cfp->setTags(array_map(function ($item) {
-            return filter_var($item, FILTER_SANITIZE_STRING);
-        }, $array['tags']));
+        $cfp->setTags(array_values(array_map(
+            static fn (mixed $tag): string =>
+                is_scalar($tag) ? (string) $tag : '',
+            $tags
+        )));
     }
 
-    public static function setSource(Cfp $cfp, array $array)
+    /**
+     * @param array<mixed> $array
+     */
+    public static function setSource(Cfp $cfp, array $array): void
     {
-        if (! isset($array['source'])) {
+        $source = self::string($array, 'source');
+        if ($source === null) {
             return;
         }
 
-        $cfp->addSource(filter_var($array['source'], FILTER_SANITIZE_STRING));
+        $cfp->addSource($source);
+    }
+
+    /**
+     * @param array<mixed> $array
+     */
+    private static function string(array $array, string $key): ?string
+    {
+        $value = $array[$key] ?? null;
+
+        return is_scalar($value) ? (string) $value : null;
+    }
+
+    private static function url(string $value): ?string
+    {
+        $url = filter_var($value, FILTER_VALIDATE_URL);
+
+        return is_string($url) ? $url : null;
+    }
+
+    private static function float(string $value): float
+    {
+        return (float) filter_var(
+            $value,
+            FILTER_SANITIZE_NUMBER_FLOAT,
+            FILTER_FLAG_ALLOW_FRACTION
+        );
+    }
+
+    private static function date(string $value): DateTimeImmutable
+    {
+        try {
+            return new DateTimeImmutable($value);
+        } catch (Throwable $e) {
+            throw InvalidField::invalidDate($value, $e);
+        }
     }
 }

@@ -1,0 +1,14 @@
+services:
+  php:
+    build:
+      context: .
+      dockerfile: Containerfile
+      target: dev
+    working_dir: /app
+    volumes:
+      - .:/app
+    environment:
+      # Runs as the calling user (`--user`), who has no home directory
+      # in the image.
+      - HOME=/tmp
+      - COMPOSER_HOME=/tmp/composer

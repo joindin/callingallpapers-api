@@ -1,0 +1,8 @@
+{% extends 'problems/layout.twig' %}
+{% block title %}Event URI unreachable{% endblock %}
+{% block status %}400 Bad Request{% endblock %}
+{% block content %}
+<p>The API opens the event URI to follow redirects and store the final
+address. This failed, e.g. because the site is down or the address is
+wrong. Check the <code>eventUri</code> and try again.</p>
+{% endblock %}
