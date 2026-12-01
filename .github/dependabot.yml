@@ -4,6 +4,11 @@ updates:
     directory: /
     schedule:
       interval: weekly
+  # Base images in the Containerfile (FrankenPHP, Composer).
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
   - package-ecosystem: composer
     directories:
       - /
