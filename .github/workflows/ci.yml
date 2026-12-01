@@ -1,0 +1,95 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  cs:
+    name: Coding standard (PHP ${{ matrix.php }})
+    runs-on: ubuntu-latest
+    continue-on-error: ${{ matrix.php == 'nightly' }}
+    strategy:
+      matrix:
+        php: ['8.6', 'nightly']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mbstring
+          coverage: none
+      - uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
+        with:
+          working-directory: .tools/phpcs
+      - run: composer cs
+
+  analyse:
+    name: PHPStan (PHP ${{ matrix.php }})
+    needs: cs
+    runs-on: ubuntu-latest
+    continue-on-error: ${{ matrix.php == 'nightly' }}
+    strategy:
+      matrix:
+        php: ['8.6', 'nightly']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mbstring
+          coverage: none
+      - uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
+      - uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
+        with:
+          working-directory: .tools/phpstan
+      # PHPStan scans .tools/openapi for the OpenAPI attributes.
+      - uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
+        with:
+          working-directory: .tools/openapi
+      - run: composer analyse
+
+  test:
+    name: Tests (PHP ${{ matrix.php }})
+    needs: analyse
+    runs-on: ubuntu-latest
+    continue-on-error: ${{ matrix.php == 'nightly' }}
+    strategy:
+      matrix:
+        php: ['8.6', 'nightly']
+    env:
+      # Coverage only for PHP 8.6 on pushes to master.
+      COVERAGE: ${{ matrix.php == '8.6' && github.event_name == 'push' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mbstring, pdo_sqlite
+          coverage: ${{ env.COVERAGE == 'true' && 'pcov' || 'none' }}
+      - uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
+      - uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
+        with:
+          working-directory: .tools/openapi
+      # A current public/openapi.json turns on the contract checks.
+      - run: composer openapi
+      - if: env.COVERAGE != 'true'
+        run: composer test
+      - if: env.COVERAGE == 'true'
+        run: composer test -- --coverage-clover clover.xml
+      - if: env.COVERAGE == 'true'
+        uses: coverallsapp/github-action@8d6379e14d29928660c4ba802d8e85393440b329 # v2.3.8
+        with:
+          file: clover.xml
+          format: clover
