@@ -1,6 +1,6 @@
 <?php
 /**
- * Copyright (c) 2016-2016 The callingallpapers.com Developer Team
+ * Copyright (c) The callingallpapers.com Developer Team
  *
  * Permission is hereby granted, free of charge, to any person obtaining a copy
  * of this software and associated documentation files (the "Software"), to deal
@@ -19,13 +19,6 @@
  * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
  * THE SOFTWARE.
- *
- * @author    Andreas Heigl<andreas@heigl.org>
- * @copyright 2016-2016 The callingallpapers.com Developer Team
- * @license   http://www.opensource.org/licenses/mit-license.php MIT-License
- * @version   0.0
- * @since     16.01.2016
- * @link      https://github.com/joindin/callingallpapers-api
  */
 
 declare(strict_types=1);
