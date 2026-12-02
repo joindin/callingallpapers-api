@@ -65,15 +65,16 @@ jobs:
           ignore-cache: true
       # PUBLIC_URL is unset, so the spec names the production URL.
       - run: composer openapi
-      # .gitattributes decides what goes into the image.
+      # .gitattributes decides what goes into the image. One tarball,
+      # because upload-artifact drops file modes and bin/migrate would
+      # lose its executable bit.
       - run: |
-          mkdir context
-          git archive HEAD | tar -x -C context
-          cp public/openapi.json context/public/openapi.json
+          git archive --format=tar -o context.tar HEAD
+          tar -rf context.tar public/openapi.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: build-context
-          path: context
+          path: context.tar
           if-no-files-found: error
           retention-days: 1
 
@@ -97,7 +98,9 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: build-context
-          path: context
+      - run: |
+          mkdir context
+          tar -xf context.tar -C context
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
