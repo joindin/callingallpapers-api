@@ -54,7 +54,8 @@ final readonly class OAuth implements MiddlewareInterface
         ServerRequestInterface $request,
         RequestHandlerInterface $handler
     ): ResponseInterface {
-        if ($request->getMethod() === 'GET') {
+        // Reading needs no token. HEAD is a GET without the body.
+        if (in_array($request->getMethod(), ['GET', 'HEAD'], true)) {
             return $handler->handle($request);
         }
 

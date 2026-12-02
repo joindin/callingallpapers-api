@@ -50,15 +50,24 @@ final class OAuthTest extends TestCase
     }
 
     #[Test]
-    public function getNeedsNoToken(): void
+    #[DataProvider('provideReadMethods')]
+    public function readingNeedsNoToken(string $method): void
     {
         $response = $this->middleware->process(
-            new ServerRequestFactory()->createServerRequest('GET', '/'),
+            new ServerRequestFactory()->createServerRequest($method, '/'),
             $this->handler
         );
 
         self::assertSame(200, $response->getStatusCode());
         self::assertNotNull($this->handler->request);
+    }
+
+    /**
+     * @return list<array{string}>
+     */
+    public static function provideReadMethods(): array
+    {
+        return [['GET'], ['HEAD']];
     }
 
     #[Test]
