@@ -35,6 +35,31 @@ class UserPersistenceLayer
     }
 
     /**
+     * Stores a user. Without a token a random one is created.
+     *
+     * @return string the user's token
+     * @throws TokenExists when another user already has the token
+     */
+    public function add(string $name, ?string $token = null): string
+    {
+        $token ??= bin2hex(random_bytes(32));
+
+        $statement = $this->pdo->prepare(
+            'SELECT 1 FROM api_user WHERE token = :token'
+        );
+        $statement->execute(['token' => $token]);
+        if ($statement->fetchColumn() !== false) {
+            throw TokenExists::forUser($name);
+        }
+
+        $this->pdo->prepare(
+            'INSERT INTO api_user (token, name) VALUES (:token, :name)'
+        )->execute(['token' => $token, 'name' => $name]);
+
+        return $token;
+    }
+
+    /**
      * @return string name of the user that owns the token
      */
     public function getUserForToken(string $token): string

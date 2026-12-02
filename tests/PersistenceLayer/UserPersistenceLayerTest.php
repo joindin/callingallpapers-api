@@ -25,6 +25,7 @@ declare(strict_types=1);
 
 namespace CallingallpapersTest\Api\PersistenceLayer;
 
+use Callingallpapers\Api\PersistenceLayer\TokenExists;
 use Callingallpapers\Api\PersistenceLayer\UserPersistenceLayer;
 use CallingallpapersTest\Api\Support\TestDatabase;
 use PHPUnit\Framework\Attributes\Test;
@@ -51,5 +52,47 @@ final class UserPersistenceLayerTest extends TestCase
 
         $this->expectException(UnexpectedValueException::class);
         $users->getUserForToken('unknown');
+    }
+
+    #[Test]
+    public function addsAUserWithAGivenToken(): void
+    {
+        $users = new UserPersistenceLayer(TestDatabase::create());
+
+        self::assertSame('old-token', $users->add('cli', 'old-token'));
+        self::assertSame('cli', $users->getUserForToken('old-token'));
+    }
+
+    #[Test]
+    public function createsARandomTokenWhenNoneIsGiven(): void
+    {
+        $users = new UserPersistenceLayer(TestDatabase::create());
+
+        $first = $users->add('first');
+        $second = $users->add('second');
+
+        self::assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $first);
+        self::assertNotSame($first, $second);
+        self::assertSame('first', $users->getUserForToken($first));
+    }
+
+    #[Test]
+    public function refusesATokenThatIsTaken(): void
+    {
+        $users = new UserPersistenceLayer(TestDatabase::create());
+
+        try {
+            $users->add('other', TestDatabase::TOKEN);
+            self::fail('Expected TokenExists');
+        } catch (TokenExists $e) {
+            self::assertSame(
+                'Cannot add other: another user already has this token.',
+                $e->getMessage()
+            );
+        }
+        self::assertSame(
+            'tester',
+            $users->getUserForToken(TestDatabase::TOKEN)
+        );
     }
 }

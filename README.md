@@ -27,6 +27,10 @@ Create or update the database schema with `bin/migrate`. The SQL files in
 `migrations/` are portable (SQLite, MySQL/MariaDB, PostgreSQL), so another
 database only needs a different `DB_DSN`.
 
+`bin/add-user <name> [<token>]` adds a user that may write to the API.
+Without a token it creates a random one and prints it once. In the
+container: `podman exec api bin/add-user <name> [<token>]`.
+
 ## Errors
 
 Errors are problem details ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)),
