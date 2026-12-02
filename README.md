@@ -47,9 +47,9 @@ docker compose run --rm --user "$(id -u):$(id -g)" php composer analyse
 docker compose run --rm --user "$(id -u):$(id -g)" php composer cs
 ```
 
-PHPStan, PHP_CodeSniffer and the OpenAPI tools each have their own
+PHPUnit, PHPStan, PHP_CodeSniffer and the OpenAPI tools each have their own
 `composer.json` in `.tools/<tool>/`, so they don't mix with the dependencies
-of the API.
+of the API. `composer.json` itself has no dev dependencies.
 
 ## OpenAPI
 
