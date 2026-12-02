@@ -1,6 +1,6 @@
 <?php
 /**
- * Copyright (c) 2016-2016} Andreas Heigl<andreas@heigl.org>
+ * Copyright (c) The callingallpapers.com Developer Team
  *
  * Permission is hereby granted, free of charge, to any person obtaining a copy
  * of this software and associated documentation files (the "Software"), to deal
@@ -19,71 +19,71 @@
  * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
  * THE SOFTWARE.
- *
- * @author    Andreas Heigl<andreas@heigl.org>
- * @copyright 2016-2016 Andreas Heigl
- * @license   http://www.opensource.org/licenses/mit-license.php MIT-License
- * @version   0.0
- * @since     16.01.2016
- * @link      http://github.com/heiglandreas/callingallpapers
  */
+
+declare(strict_types=1);
+
 namespace Callingallpapers\Api\Renderer;
 
+use Callingallpapers\Api\Entity\CfpList;
+use Laminas\Feed\Writer\Feed;
 use Psr\Http\Message\ResponseInterface;
-use Zend\Feed\Writer\Feed;
+use Throwable;
 
-class RssRenderer
+final class RssRenderer implements RendererInterface
 {
-    public function render(ResponseInterface $response, array $data = [], int $status = 200): ResponseInterface
-    {
+    public function render(
+        ResponseInterface $response,
+        CfpList $list,
+        int $status = 200,
+        string $template = 'cfp/list.twig'
+    ): ResponseInterface {
         $feed = new Feed();
         $feed->setTitle('Calling all Papers');
         $feed->setDescription('Calls for Papers that are currently open');
-        $feed->setLink('http://callingallpapers.com');
-        $feed->setFeedLink('http://api.callingallpapers.com/v1/cfp', 'rss');
-        $feed->setFeedLink('http://api.callingallpapers.com/v1/cfp', 'atom');
+        $feed->setLink('https://callingallpapers.com');
+        $feed->setFeedLink('https://api.callingallpapers.com/v1/cfp', 'rss');
+        $feed->setFeedLink('https://api.callingallpapers.com/v1/cfp', 'atom');
         $feed->addAuthor([
-            'name' => 'Andreas Heigl',
+            'name'  => 'Andreas Heigl',
             'email' => 'andreas@heigl.org',
-            'uri'   => 'http://andreas.heigl.org',
+            'uri'   => 'https://andreas.heigl.org',
         ]);
         $feed->setDateModified(time());
-        if (! isset($data['cfps'])) {
-            $data['cfps'] = [];
-        }
-        foreach ($data['cfps'] as $cfp) {
-            try {
-                $lastChange = new \DateTime($cfp['lastChange']);
-                $lastChange->setTimezone(new \DateTimeZone('UTC'));
 
+        foreach ($list as $cfp) {
+            // Skip CfPs the feed writer rejects, e.g. without a valid URI.
+            try {
                 $entry = $feed->createEntry();
-                $entry->setTitle($cfp['name']);
-                $entry->setLink($cfp['uri']);
-                $entry->setDateModified(new \DateTime($cfp['dateCfpEnd']));
-                $entry->setDateCreated(new \DateTime($cfp['dateCfpEnd']));
+                $entry->setTitle($cfp->getName());
+                $entry->setLink($cfp->getUri());
+                $entry->setDateModified($cfp->getDateCfpEnd());
+                $entry->setDateCreated($cfp->getDateCfpEnd());
                 $entry->setDescription(sprintf(
-                    'CfP for %3$s runs from %1$s to %2$s. The event runs from %4$s to %5$s in %6$s',
-                    (new \DateTime($cfp['dateCfpStart']))->format('c'),
-                    (new \DateTime($cfp['dateCfpEnd']))->format('c'),
-                    $cfp['name'],
-                    (new \DateTime($cfp['dateEventStart']))->format('c'),
-                    (new \DateTime($cfp['dateEventEnd']))->format('c'),
-                    $cfp['location']
+                    'CfP for %3$s runs from %1$s to %2$s. '
+                    . 'The event runs from %4$s to %5$s in %6$s',
+                    $cfp->getDateCfpStart()->format('c'),
+                    $cfp->getDateCfpEnd()->format('c'),
+                    $cfp->getName(),
+                    $cfp->getDateEventStart()->format('c'),
+                    $cfp->getDateEventEnd()->format('c'),
+                    $cfp->getLocation() ?? ''
                 ));
-                $entry->setContent($cfp['description']);
-                $entry->setId($cfp['eventUri']);
+                if ($cfp->getDescription() !== null) {
+                    $entry->setContent($cfp->getDescription());
+                }
+                $entry->setId($cfp->getEventUri());
 
                 $feed->addEntry($entry);
-            } catch (\Exception $e) {
+            } catch (Throwable) {
+                continue;
             }
         }
 
-        $response = $response->withHeader('Content-Type', 'application/rss+xml');
-        $response = $response->withStatus($status);
+        $response->getBody()->write($feed->export('rss'));
 
-        $stream = $response->getBody();
-        $stream->write($feed->export('rss'));
-
-        return $response->withBody($stream);
+        return $response
+            ->withHeader('Content-Type', 'application/rss+xml')
+            ->withStatus($status);
     }
 }

@@ -1,6 +1,6 @@
 <?php
 /**
- * Copyright (c) 2016-2016 The callingallpapers.com Developer Team
+ * Copyright (c) The callingallpapers.com Developer Team
  *
  * Permission is hereby granted, free of charge, to any person obtaining a copy
  * of this software and associated documentation files (the "Software"), to deal
@@ -19,77 +19,57 @@
  * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
  * THE SOFTWARE.
- *
- * @author    Andreas Heigl<andreas@heigl.org>
- * @copyright 2016-2016 The callingallpapers.com Developer Team
- * @license   http://www.opensource.org/licenses/mit-license.php MIT-License
- * @version   0.0
- * @since     16.01.2016
- * @link      https://github.com/joindin/callingallpapers
  */
+
+declare(strict_types=1);
 
 namespace Callingallpapers\Api\Middleware;
 
 use Callingallpapers\Api\PersistenceLayer\UserPersistenceLayer;
+use Callingallpapers\Api\Problem\Unauthorized;
+use OpenApi\Attributes as OA;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\MiddlewareInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+use UnexpectedValueException;
 
-class OAuth
+/**
+ * GET is public. Every other method needs "Authorization: Bearer <token>".
+ * The user name is added as request attribute "user".
+ */
+#[OA\SecurityScheme(
+    securityScheme: 'bearer',
+    type: 'http',
+    description: 'Needed for POST, PUT and DELETE.',
+    scheme: 'bearer',
+)]
+final readonly class OAuth implements MiddlewareInterface
 {
-    protected $app;
-
-    public function __construct($app)
+    public function __construct(private UserPersistenceLayer $users)
     {
-        $this->app = $app;
     }
 
-    /**
-     * Example middleware invokable class
-     *
-     * @param  \Psr\Http\Message\ServerRequestInterface $request  PSR7 request
-     * @param  \Psr\Http\Message\ResponseInterface      $response PSR7 response
-     * @param  callable                                 $next     Next middleware
-     *
-     * @return \Psr\Http\Message\ResponseInterface
-     */
-    public function __invoke(
+    public function process(
         ServerRequestInterface $request,
-        ResponseInterface $response,
-        callable $next
-    ) {
-        $auth = $request->getHeader('Authorization');
+        RequestHandlerInterface $handler
+    ): ResponseInterface {
         if ($request->getMethod() === 'GET') {
-            // Get is allowed without authentication
-            // Rate-Limit is handlede by another Middleware
-            return $next($request, $response);
-        }
-        if (empty($auth)) {
-            return $this->getNoAuthResponse($response);
+            return $handler->handle($request);
         }
 
-        $bearer = explode(' ', $auth[0]);
-        if (! isset($bearer[1])) {
-            return $this->getNoAuthResponse($response);
+        $auth = $request->getHeader('Authorization')[0] ?? '';
+        $bearer = explode(' ', $auth)[1] ?? '';
+        if ($bearer === '') {
+            throw Unauthorized::noToken();
         }
-        $bearer = $bearer[1];
 
-        $upl = new UserPersistenceLayer($this->app->getContainer()['pdo']);
         try {
-            $user = $upl->getUserForToken($bearer);
-        } catch (\Exception $e) {
-            return $this->getNoAuthResponse($response, 'invalid token', 'Invalid Access-Token provided');
+            $user = $this->users->getUserForToken($bearer);
+        } catch (UnexpectedValueException) {
+            throw Unauthorized::invalidToken();
         }
 
-        $request = $request->withAttribute('user', $user['user']);
-
-        return $next($request, $response);
-    }
-
-    protected function getNoAuthResponse($response, $error = 'no token', $description = 'No Access-Token provided')
-    {
-        $response = $response->withHeader('WWW-Authenticate', 'Bearer realm="callingallpapers", error="' . $error . '", error_desciption="' . $description . '"');
-        $response = $response->withStatus(401);
-
-        return $response;
+        return $handler->handle($request->withAttribute('user', $user));
     }
 }

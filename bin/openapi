@@ -1,0 +1,81 @@
+#!/usr/bin/env php
+<?php
+/**
+ * Copyright (c) The callingallpapers.com Developer Team
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ */
+
+declare(strict_types=1);
+
+/**
+ * Generates the OpenAPI 3.1 spec from the attributes in src/.
+ *
+ * Usage: bin/openapi [output file]   (default: public/openapi.json)
+ *
+ * The version comes from `git describe --tags --always`, the server URL
+ * from PUBLIC_URL. Needs `composer tools-install`.
+ */
+
+use Callingallpapers\Api\Settings;
+use OpenApi\Annotations\OpenApi;
+use OpenApi\Annotations\Server;
+use OpenApi\Generator;
+
+$root = dirname(__DIR__);
+$tools = $root . '/.tools/openapi/vendor/autoload.php';
+if (! is_file($tools)) {
+    fwrite(STDERR, "swagger-php is missing; run composer tools-install.\n");
+    exit(1);
+}
+require $root . '/vendor/autoload.php';
+require $tools;
+
+$output = $argv[1] ?? $root . '/public/openapi.json';
+
+exec(
+    'git -C ' . escapeshellarg($root)
+        . ' describe --tags --always 2>/dev/null',
+    $lines,
+    $status
+);
+$version = trim($lines[0] ?? '');
+if ($status !== 0 || $version === '') {
+    fwrite(STDERR, "Cannot read the version from git.\n");
+    exit(1);
+}
+
+$openapi = new Generator()
+    ->setVersion(OpenApi::VERSION_3_1_0)
+    ->generate([$root . '/src']);
+if ($openapi === null) {
+    fwrite(STDERR, "No OpenAPI attributes found in src/.\n");
+    exit(1);
+}
+
+$openapi->info->version = $version;
+$openapi->servers = [new Server([
+    'url' => Settings::fromEnvironment(getenv())->publicUrl,
+])];
+
+if (file_put_contents($output, $openapi->toJson() . "\n") === false) {
+    fwrite(STDERR, 'Cannot write ' . $output . "\n");
+    exit(1);
+}
+echo 'Wrote ' . $output . ' (version ' . $version . ")\n";

@@ -1,6 +1,6 @@
 <?php
 /**
- * Copyright (c) 2016-2016 The callingallpapers.com Developer Team
+ * Copyright (c) The callingallpapers.com Developer Team
  *
  * Permission is hereby granted, free of charge, to any person obtaining a copy
  * of this software and associated documentation files (the "Software"), to deal
@@ -19,46 +19,44 @@
  * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
  * THE SOFTWARE.
- *
- * @author    Andreas Heigl<andreas@heigl.org>
- * @copyright 2016-2016 The callingallpapers.com Developer Team
- * @license   http://www.opensource.org/licenses/mit-license.php MIT-License
- * @version   0.0
- * @since     16.01.2016
- * @link      https://github.com/joindin/callingallpapers
  */
+
+declare(strict_types=1);
 
 namespace Callingallpapers\Api\Middleware;
 
-use Callingallpapers\Api\PersistenceLayer\UserPersistenceLayer;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\MiddlewareInterface;
+use Psr\Http\Server\RequestHandlerInterface;
 
-class CORS
+/**
+ * Lets browser apps on any origin read every response, including
+ * X-Request-Id and Location.
+ *
+ * The Origin of the request is sent back as Access-Control-Allow-Origin.
+ * Without Origin there are no CORS headers. Vary: Origin is always set,
+ * so caches keep responses for different origins apart.
+ */
+final class CORS implements MiddlewareInterface
 {
-    protected $app;
-
-    public function __construct($app)
-    {
-        $this->app = $app;
-    }
-
-    /**
-     * Example middleware invokable class
-     *
-     * @param  \Psr\Http\Message\ServerRequestInterface $request  PSR7 request
-     * @param  \Psr\Http\Message\ResponseInterface      $response PSR7 response
-     * @param  callable                                 $next     Next middleware
-     *
-     * @return \Psr\Http\Message\ResponseInterface
-     */
-    public function __invoke(
+    public function process(
         ServerRequestInterface $request,
-        ResponseInterface $response,
-        callable $next
-    ) {
-        $response = $response->withHeader('Access-Control-Allow-Origin', '*');
+        RequestHandlerInterface $handler
+    ): ResponseInterface {
+        $response = $handler->handle($request)
+            ->withAddedHeader('Vary', 'Origin');
 
-        return $next($request, $response);
+        $origin = $request->getHeaderLine('Origin');
+        if ($origin === '') {
+            return $response;
+        }
+
+        return $response
+            ->withHeader('Access-Control-Allow-Origin', $origin)
+            ->withHeader(
+                'Access-Control-Expose-Headers',
+                'X-Request-Id, Location'
+            );
     }
 }
