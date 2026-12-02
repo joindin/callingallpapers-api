@@ -24,11 +24,15 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
   # Base images in the Containerfile (FrankenPHP, Composer).
   - package-ecosystem: docker
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
   - package-ecosystem: composer
     directories:
       - /
@@ -37,3 +41,5 @@ updates:
       - /.tools/openapi
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
