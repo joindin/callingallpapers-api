@@ -39,6 +39,7 @@ updates:
       - /.tools/phpcs
       - /.tools/phpstan
       - /.tools/openapi
+      - /.tools/phpunit
     schedule:
       interval: weekly
     cooldown:
